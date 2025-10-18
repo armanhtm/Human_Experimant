@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meteor Defense - Scientific Experiment</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #0a0a0a;
+            color: white;
+            font-family: 'Arial', sans-serif;
+            overflow-y: auto;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 20px 0;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 800px;
+            height: 600px;
+        }
+        
+        #canvas {
+            border: 3px solid #00ffff;
+            box-shadow: 0 0 15px #00ffff;
+            background: #000;
+            display: block;
+        }
+        
+        #info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            font-size: 16px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+        }
+        
+        .modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95);
+            padding: 30px;
+            border-radius: 15px;
+            border: 3px solid #00ffff;
+            text-align: center;
+            max-width: 550px;
+            max-height: 90vh;
+            overflow-y: auto;
+            z-index: 100;
+        }
+        
+        .modal h1 {
+            color: #00ffff;
+            margin-top: 0;
+        }
+        
+        .modal p {
+            line-height: 1.6;
+            margin: 15px 0;
+        }
+        
+        button {
+            background: #00ffff;
+            color: black;
+            border: none;
+            padding: 15px 35px;
+            font-size: 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 10px;
+            font-weight: bold;
+            transition: all 0.3s;
+            box-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+        }
+        
+        button:hover {
+            background: #00cccc;
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.8);
+        }
+        
+        button:disabled {
+            background: #666;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin: 20px 0;
+            font-size: 14px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .legend-ball {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        
+        .controls {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(0, 100, 100, 0.2);
+            border-radius: 10px;
+        }
+        
+        .controls-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #00ffff;
+        }
+        
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="canvas" width="800" height="600"></canvas>
+        
+        <div id="info">
+            <div>Score: <span id="score">0</span></div>
+            <div>Trial: <span id="trial">0</span> / <span id="totalTrials">0</span></div>
+            <div>Phase: <span id="phase">Instructions</span></div>
+        </div>
+        
+        <!-- Instructions Screen -->
+        <div class="modal" id="instructionsScreen">
+            <h1>🌍 METEOR DEFENSE EXPERIMENT 🌍</h1>
+            <p><strong>Welcome to this scientific experiment!</strong></p>
+            <p>Your goal is to protect Earth from incoming meteors using a shield.</p>
+            
+            <div class="legend">
+                <div class="legend-item">
+                    <span class="legend-ball" style="background: #FFD700;"></span>
+                    <span><strong>Gold:</strong> +50 pts if blocked, -50 if hit</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-ball" style="background: #C0C0C0;"></span>
+                    <span><strong>Silver:</strong> +25 pts if blocked, -25 if hit</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-ball" style="background: #CD7F32;"></span>
+                    <span><strong>Bronze:</strong> +10 pts if blocked, -10 if hit</span>
+                </div>
+            </div>
+            
+            <div class="controls">
+                <div class="controls-title">⌨️ CONTROLS</div>
+                <p><strong>← LEFT ARROW</strong> - Move shield counter-clockwise</p>
+                <p><strong>→ RIGHT ARROW</strong> - Move shield clockwise</p>
+            </div>
+            
+            <p style="margin-top: 25px;">Meteors come from random angles. Position your shield to block them!</p>
+            <p><strong>You'll get 5 practice trials first to learn the controls.</strong></p>
+            
+            <button onclick="startPractice()">🎮 CLICK HERE TO START PRACTICE 🎮</button>
+        </div>
+        
+        <!-- Practice Complete Screen -->
+        <div class="modal hidden" id="practiceCompleteScreen">
+            <h1>✅ Practice Complete!</h1>
+            <p>Great job! You've completed the practice trials.</p>
+            <p>Now the main experiment will begin with <strong><span id="mainTrialCount">40</span> trials</strong>.</p>
+            <p>Try to score as many points as possible by blocking meteors with your shield.</p>
+            <p><strong>Remember:</strong> Use ← and → arrow keys to move the shield.</p>
+            <button onclick="startMainExperiment()">🚀 BEGIN MAIN EXPERIMENT 🚀</button>
+        </div>
+        
+        <!-- Results Screen -->
+        <div class="modal hidden" id="resultsScreen">
+            <h1>🎉 Experiment Complete! 🎉</h1>
+            <p style="font-size: 24px;">Final Score: <strong><span id="finalScore">0</span></strong></p>
+            <p>Meteors Blocked: <span id="blocked">0</span></p>
+            <p>Meteors Hit Earth: <span id="missed">0</span></p>
+            <div style="margin-top: 30px;">
+                <p><strong>Performance Breakdown:</strong></p>
+                <p>Gold Meteors Blocked: <span id="goldBlocked">0</span> / <span id="goldTotal">0</span></p>
+                <p>Silver Meteors Blocked: <span id="silverBlocked">0</span> / <span id="silverTotal">0</span></p>
+                <p>Bronze Meteors Blocked: <span id="bronzeBlocked">0</span> / <span id="bronzeTotal">0</span></p>
+            </div>
+            <p style="margin-top: 30px; font-size: 14px;">Thank you for participating in this experiment!</p>
+            <button onclick="location.reload()">Try Again</button>
+        </div>
+    </div>
+    
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        let game = {
+            score: 0,
+            trial: 0,
+            phase: 'instructions',
+            meteors: [],
+            particles: [],
+            shieldAngle: 0,
+            earthRadius: 40,
+            shieldRadius: 80,
+            shieldWidth: 40,
+            earthX: canvas.width / 2,
+            earthY: canvas.height / 2,
+            practiceTrials: 5,
+            mainTrials: 40,
+            meteorSpeed: 2.5,
+            nextMeteorTime: 0,
+            meteorInterval: 500,
+            maxMeteorsOnScreen: 1,
+            keysPressed: {},
+            shieldSpeed: 3,
+            stats: {
+                blocked: 0,
+                missed: 0,
+                goldBlocked: 0,
+                goldTotal: 0,
+                silverBlocked: 0,
+                silverTotal: 0,
+                bronzeBlocked: 0,
+                bronzeTotal: 0
+            }
+        };
+        
+        const METEOR_TYPES = {
+            gold: { color: '#FFD700', reward: 50, penalty: 50, glow: 'rgba(255, 215, 0, 0.6)' },
+            silver: { color: '#C0C0C0', reward: 25, penalty: 25, glow: 'rgba(192, 192, 192, 0.6)' },
+            bronze: { color: '#CD7F32', reward: 10, penalty: 10, glow: 'rgba(205, 127, 50, 0.6)' }
+        };
+        
+        class Meteor {
+            constructor(angle, type) {
+                this.angle = angle;
+                this.distance = 380;
+                this.type = type;
+                this.typeData = METEOR_TYPES[type];
+                this.speed = game.meteorSpeed;
+                this.size = 10;
+                this.status = 'active'; // active, blocked, hit
+            }
+            
+            update() {
+                if (this.status !== 'active') {
+                    return this.distance > -50;
+                }
+                
+                this.distance -= this.speed;
+                
+                // Check collision with shield
+                if (this.distance <= game.shieldRadius + 25 && 
+                    this.distance >= game.shieldRadius - 25) {
+                    
+                    let angleDiff = Math.abs(this.angle - game.shieldAngle);
+                    if (angleDiff > 180) angleDiff = 360 - angleDiff;
+                    
+                    if (angleDiff < game.shieldWidth / 2) {
+                        this.status = 'blocked';
+                        game.score += this.typeData.reward;
+                        game.stats.blocked++;
+                        game.stats[this.type + 'Blocked']++;
+                        createBlockEffect(this.angle);
+                        return false; // Remove meteor
+                    }
+                }
+                
+                // Check collision with Earth
+                if (this.distance <= game.earthRadius) {
+                    if (this.status === 'active') {
+                        this.status = 'hit';
+                        game.score -= this.typeData.penalty;
+                        game.stats.missed++;
+                        createExplosion(this.angle, this.type);
+                    }
+                    return false; // Remove meteor
+                }
+                
+                return true;
+            }
+            
+            draw() {
+                if (this.status !== 'active') return;
+                
+                const x = game.earthX + Math.cos((this.angle - 90) * Math.PI / 180) * this.distance;
+                const y = game.earthY + Math.sin((this.angle - 90) * Math.PI / 180) * this.distance;
+                
+                // Glow
+                const gradient = ctx.createRadialGradient(x, y, 0, x, y, this.size * 2);
+                gradient.addColorStop(0, this.typeData.glow);
+                gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(x, y, this.size * 2, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Core
+                ctx.fillStyle = this.typeData.color;
+                ctx.beginPath();
+                ctx.arc(x, y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Shine effect
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+                ctx.beginPath();
+                ctx.arc(x - this.size/3, y - this.size/3, this.size/3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        
+        class Particle {
+            constructor(x, y, vx, vy, color, life) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.color = color;
+                this.life = life;
+                this.maxLife = life;
+                this.size = Math.random() * 3 + 2;
+            }
+            
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vx *= 0.97;
+                this.vy *= 0.97;
+                this.life--;
+                return this.life > 0;
+            }
+            
+            draw() {
+                const alpha = this.life / this.maxLife;
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, this.size, this.size);
+                ctx.globalAlpha = 1;
+            }
+        }
+        
+        function createExplosion(angle, type) {
+            const x = game.earthX + Math.cos((angle - 90) * Math.PI / 180) * game.earthRadius;
+            const y = game.earthY + Math.sin((angle - 90) * Math.PI / 180) * game.earthRadius;
+            const color = METEOR_TYPES[type].color;
+            
+            const particleCount = type === 'gold' ? 30 : type === 'silver' ? 20 : 15;
+            
+            for (let i = 0; i < particleCount; i++) {
+                const speed = Math.random() * 5 + 2;
+                const dir = Math.random() * Math.PI * 2;
+                game.particles.push(new Particle(
+                    x, y,
+                    Math.cos(dir) * speed,
+                    Math.sin(dir) * speed,
+                    color,
+                    25 + Math.random() * 20
+                ));
+            }
+        }
+        
+        function createBlockEffect(angle) {
+            const x = game.earthX + Math.cos((angle - 90) * Math.PI / 180) * game.shieldRadius;
+            const y = game.earthY + Math.sin((angle - 90) * Math.PI / 180) * game.shieldRadius;
+            
+            for (let i = 0; i < 20; i++) {
+                const speed = Math.random() * 4 + 1;
+                const dir = (angle - 90) * Math.PI / 180 + (Math.random() - 0.5) * Math.PI / 2;
+                game.particles.push(new Particle(
+                    x, y,
+                    Math.cos(dir) * speed,
+                    Math.sin(dir) * speed,
+                    '#00ffff',
+                    20 + Math.random() * 15
+                ));
+            }
+        }
+        
+        function spawnMeteor() {
+            // Completely random angle
+            const angle = Math.random() * 360;
+            
+            // Random type with weighted probability
+            const rand = Math.random();
+            let type;
+            if (rand < 0.2) {
+                type = 'gold';
+                game.stats.goldTotal++;
+            } else if (rand < 0.5) {
+                type = 'silver';
+                game.stats.silverTotal++;
+            } else {
+                type = 'bronze';
+                game.stats.bronzeTotal++;
+            }
+            
+            game.meteors.push(new Meteor(angle, type));
+            game.trial++;
+        }
+        
+        function drawShield() {
+            ctx.save();
+            ctx.translate(game.earthX, game.earthY);
+            ctx.rotate((game.shieldAngle - 90) * Math.PI / 180);
+            
+            const shieldArc = (game.shieldWidth * Math.PI / 180);
+            
+            // Shield outer glow
+            ctx.strokeStyle = 'rgba(0, 255, 255, 0.3)';
+            ctx.lineWidth = 14;
+            ctx.beginPath();
+            ctx.arc(0, 0, game.shieldRadius, -shieldArc/2, shieldArc/2);
+            ctx.stroke();
+            
+            // Shield main
+            ctx.strokeStyle = 'rgba(0, 255, 255, 0.8)';
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.arc(0, 0, game.shieldRadius, -shieldArc/2, shieldArc/2);
+            ctx.stroke();
+            
+            // Shield inner highlight
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, game.shieldRadius - 3, -shieldArc/2, shieldArc/2);
+            ctx.stroke();
+            
+            ctx.restore();
+        }
+        
+        function drawEarth() {
+            const gradient = ctx.createRadialGradient(
+                game.earthX, game.earthY, 0, 
+                game.earthX, game.earthY, game.earthRadius
+            );
+            gradient.addColorStop(0, '#4488ff');
+            gradient.addColorStop(0.6, '#2266dd');
+            gradient.addColorStop(1, '#114488');
+            
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(game.earthX, game.earthY, game.earthRadius, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Simple continents
+            ctx.fillStyle = 'rgba(0, 180, 0, 0.7)';
+            ctx.beginPath();
+            ctx.arc(game.earthX - 12, game.earthY - 8, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(game.earthX + 18, game.earthY + 12, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(game.earthX - 5, game.earthY + 18, 6, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        
+        function drawBackground() {
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Stars
+            ctx.fillStyle = 'white';
+            for (let i = 0; i < 80; i++) {
+                const x = (i * 73 + 17) % canvas.width;
+                const y = (i * 37 + 23) % canvas.height;
+                const size = (i % 3) * 0.4 + 0.6;
+                ctx.globalAlpha = 0.6 + (i % 5) * 0.1;
+                ctx.fillRect(x, y, size, size);
+            }
+            ctx.globalAlpha = 1;
+        }
+        
+        function updateShieldPosition() {
+            if (game.keysPressed['ArrowLeft']) {
+                game.shieldAngle -= game.shieldSpeed;
+            }
+            if (game.keysPressed['ArrowRight']) {
+                game.shieldAngle += game.shieldSpeed;
+            }
+            
+            // Normalize angle
+            game.shieldAngle = ((game.shieldAngle % 360) + 360) % 360;
+        }
+        
+        function gameLoop() {
+            if (game.phase === 'instructions' || game.phase === 'complete') return;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            drawBackground();
+            drawEarth();
+            drawShield();
+            
+            // Update shield
+            updateShieldPosition();
+            
+            // Update and draw meteors
+            game.meteors = game.meteors.filter(meteor => {
+                const keep = meteor.update();
+                if (keep) meteor.draw();
+                return keep;
+            });
+            
+            // Update and draw particles
+            game.particles = game.particles.filter(particle => {
+                const keep = particle.update();
+                if (keep) particle.draw();
+                return keep;
+            });
+            
+            // Spawn new meteors
+            const maxTrials = game.phase === 'practice' ? game.practiceTrials : game.mainTrials;
+            if (Date.now() > game.nextMeteorTime && 
+                game.trial < maxTrials && 
+                game.meteors.length < game.maxMeteorsOnScreen) {
+                spawnMeteor();
+                game.nextMeteorTime = Date.now() + game.meteorInterval;
+            }
+            
+            // Update UI
+            document.getElementById('score').textContent = game.score;
+            document.getElementById('trial').textContent = game.trial;
+            document.getElementById('totalTrials').textContent = maxTrials;
+            
+            // Check if phase is complete
+            if (game.trial >= maxTrials && game.meteors.length === 0) {
+                if (game.phase === 'practice') {
+                    completePractice();
+                } else {
+                    completeExperiment();
+                }
+            } else {
+                requestAnimationFrame(gameLoop);
+            }
+        }
+        
+        function startPractice() {
+            document.getElementById('instructionsScreen').classList.add('hidden');
+            game.phase = 'practice';
+            document.getElementById('phase').textContent = 'Practice';
+            game.trial = 0;
+            game.score = 0;
+            game.nextMeteorTime = Date.now() + 1000;
+            gameLoop();
+        }
+        
+        function completePractice() {
+            game.phase = 'instructions';
+            document.getElementById('mainTrialCount').textContent = game.mainTrials;
+            document.getElementById('practiceCompleteScreen').classList.remove('hidden');
+        }
+        
+        function startMainExperiment() {
+            document.getElementById('practiceCompleteScreen').classList.add('hidden');
+            game.phase = 'main';
+            document.getElementById('phase').textContent = 'Main Experiment';
+            game.trial = 0;
+            game.score = 0;
+            game.stats = {
+                blocked: 0,
+                missed: 0,
+                goldBlocked: 0,
+                goldTotal: 0,
+                silverBlocked: 0,
+                silverTotal: 0,
+                bronzeBlocked: 0,
+                bronzeTotal: 0
+            };
+            game.nextMeteorTime = Date.now() + 1000;
+            gameLoop();
+        }
+        
+        function completeExperiment() {
+            game.phase = 'complete';
+            
+            document.getElementById('finalScore').textContent = game.score;
+            document.getElementById('blocked').textContent = game.stats.blocked;
+            document.getElementById('missed').textContent = game.stats.missed;
+            document.getElementById('goldBlocked').textContent = game.stats.goldBlocked;
+            document.getElementById('goldTotal').textContent = game.stats.goldTotal;
+            document.getElementById('silverBlocked').textContent = game.stats.silverBlocked;
+            document.getElementById('silverTotal').textContent = game.stats.silverTotal;
+            document.getElementById('bronzeBlocked').textContent = game.stats.bronzeBlocked;
+            document.getElementById('bronzeTotal').textContent = game.stats.bronzeTotal;
+            
+            document.getElementById('resultsScreen').classList.remove('hidden');
+        }
+        
+        // Keyboard controls
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                e.preventDefault();
+                game.keysPressed[e.key] = true;
+            }
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                e.preventDefault();
+                game.keysPressed[e.key] = false;
+            }
+        });
+        
+        // Initialize
+        drawBackground();
+        drawEarth();
+        drawShield();
+    </script>
+</body>
+</html>
